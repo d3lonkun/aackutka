@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Papan Komunikasi KUTKA</title>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#eef2f8;--fg:#1b2333;--bd:#33466b;--pn:#fff;--y:#fff1a0;--m:#b9efc9;--s:#b7ddff;--l:#d9c8ff;--o:#ffd3a0;--p:#ffc4c4;--w:#fff}
+[data-t=d]{--bg:#10141c;--fg:#f1f3f8;--bd:#8ea3c8;--pn:#1c2230;--y:#6b5d12;--m:#1f5b3a;--s:#1d4d7a;--l:#4b3a82;--o:#7a4a14;--p:#7a2f2f;--w:#2b3040}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+html,body{height:100%;margin:0}
+body{display:flex;flex-direction:column;background:var(--bg);color:var(--fg);font:800 16px Nunito,ui-rounded,system-ui,sans-serif;user-select:none}
+button{font:inherit;color:inherit;cursor:pointer}
+header,#bar{display:flex;gap:8px;padding:8px;align-items:center}
+header{background:var(--pn);box-shadow:0 1px 5px #0003}
+.ib{flex:none;width:48px;height:48px;border-radius:14px;border:2px solid var(--bd);background:var(--pn);font-size:22px}
+#q{flex:1;min-width:0;height:48px;border-radius:14px;border:2px solid var(--bd);padding:0 16px;font:inherit;background:var(--bg);color:var(--fg);user-select:text}
+#sent{flex:1;min-height:48px;max-height:86px;overflow:auto;border:2px dashed var(--bd);border-radius:14px;padding:6px 10px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+#sent:empty::before{content:'…';opacity:.45}
+.chip{background:var(--pn);border:1.5px solid var(--bd);border-radius:10px;padding:2px 9px}
+#board{flex:1;min-height:0;display:flex;gap:10px;padding:0 8px 8px;overflow:auto}
+#board.e{background:repeating-linear-gradient(45deg,#ff980025 0 10px,transparent 10px 20px)}
+.g{display:grid;gap:6px;grid-auto-rows:1fr}
+#fr{flex:5;grid-template-columns:repeat(5,1fr)}
+#pg{flex:7;grid-template-columns:repeat(7,1fr)}
+#pg.sr{grid-template-columns:repeat(auto-fill,minmax(120px,1fr));grid-auto-rows:minmax(112px,1fr);align-content:start;overflow:auto}
+#pg.kb{display:flex;flex-direction:column;gap:8px}
+#kt{flex:1;font:inherit;font-size:30px;border:2px solid var(--bd);border-radius:14px;padding:12px;background:var(--pn);color:var(--fg);user-select:text}
+#ks{height:64px;border-radius:14px;border:2px solid var(--bd);background:#2e9e5b;color:#fff;font-size:22px}
+.c{min-width:0;min-height:0;overflow:hidden;border:2.5px solid var(--bd);border-radius:16px;background:var(--cc,var(--w));display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:4px;text-align:center;line-height:1.1;transition:transform .08s}
+.c:active{transform:scale(.93)}
+.c.sel{outline:6px solid #ff8c00;transform:scale(1.05);z-index:1}
+.c.empty{visibility:hidden}
+#board.e .c{border-style:dashed}
+.c .p{font-size:clamp(1.5rem,min(3.8vw,6.2vh),3.4rem);line-height:1}
+.c img,.c svg{flex:1 1 0;min-height:0;width:100%;object-fit:contain;pointer-events:none}
+.c b{font-size:clamp(.7rem,min(1.7vw,2.6vh),1.15rem);overflow-wrap:anywhere}
+.c.t b{font-size:clamp(1rem,min(3vw,5vh),2rem)}
+#ov{position:fixed;inset:0;background:#0007;z-index:4;display:none}
+#ov.o{display:block}
+#sb{position:fixed;inset:0 auto 0 0;width:min(330px,88vw);background:var(--pn);z-index:5;padding:16px;overflow:auto;display:flex;flex-direction:column;gap:8px;transform:translateX(-105%);transition:transform .2s;box-shadow:3px 0 14px #0006}
+#sb.o{transform:none}
+#sb h2{margin:0 0 4px}
+#sb h3{margin:10px 0 0;font-size:14px;opacity:.7}
+.sbt{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:13px 14px;border-radius:14px;border:2px solid var(--bd);background:var(--bg);text-align:left}
+.sbt.on{background:#2e9e5b;border-color:#2e9e5b;color:#fff}
+.row{display:flex;gap:8px}.row .sbt{flex:1;justify-content:center}
+@media(max-width:760px),(orientation:portrait){#board{flex-direction:column}#fr,#pg{flex:none}.g{grid-auto-rows:minmax(76px,auto)}}
+@media(max-width:560px){#pg{grid-template-columns:repeat(4,1fr)}}
+</style>
+</head>
+<body>
+<header><button class="ib" id="mn" aria-label="Menu">☰</button><input id="q" type="search" autocomplete="off"></header>
+<div id="bar"><div id="sent"></div><button class="ib" id="sp" aria-label="Ucapkan">🔊</button><button class="ib" id="bk" aria-label="Hapus terakhir">⌫</button></div>
+<div id="board"><div id="fr" class="g"></div><div id="pg"></div></div>
+<div id="ov"></div><aside id="sb"></aside>
+<script src="icons.js"></script>
+<script>
+const $=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const ls=(k,d)=>{try{return JSON.parse(localStorage[k])??d}catch{return d}};
+// Format sel: id|en|emoji|warna|aksi  (warna: y m s l o p w · aksi: h g c k n:<halaman>)
+const B=(w,t)=>t.trim().split('\n').flatMap(r=>{const a=r.split(';');while(a.length<w)a.push('');return a.map(f=>{if(!f)return null;const[i,e,m,x,y]=f.split('|');return{i:i||'',e:e||'',m:m||'',c:x||'w',a:y||'s',g:e||i||''}})});
+let D=ls('aac_d2',null)||{F:B(5,`
+KEMBALI|GO BACK|⬅️|s|h;BAHASA|LANGUAGE|🌐|w|g;iya|yes|👍|p;mau|want|🤲|m;OBROLAN|QUICK CHAT|💬|w|n:q
+aku|I|🙋|y;apa|what|❓|l;tidak|no|👎|p;selesai|finish|✅|m;sebuah|a|☝️|w
+kamu|you|🫵|y;siapa|who|👥|l;tolong|please|🙏|p;berhenti|stop|✋|m;ke|to|➡️|w
+dia|he|🧑|y;di mana|where|📍|l;halo|hello|👋|p;bukan|not|🚫|w;dengan|with|🤝|w
+kita|we|👨‍👩‍👦|y;kapan|when|⏰|l;bagus|good|😀|s;lagi|again|🔁|w;dan|and|➕|w
+mereka|they|👨‍👩‍👧|y;kenapa|why|🤷|l;buruk|bad|😖|s;semua|all|👐|w;PARTIKEL|PARTICLES|➕|w|n:p
+HAPUS|CLEAR|🗑️|w|c;bagaimana|how|🤔|l;pup|poop|💩|m;pipis|pee|💧|m;KEYBOARD|KEYBOARD|⌨️|w|k`),
+P:[{k:'u',e:'🏠',n:['UTAMA','MAIN'],c:B(7,`
+pergi|go|🚶|m;bantu|help|🆘|m;cerita|tell|🗣️|m;makan|eat|🍽️|m;hidup|live|🌱|m;besar|big|🐘|s;atas|up|⬆️|s
+datang|come|🏃|m;taruh|put|📦|m;dengar|hear|👂|m;minum|drink|🥤|m;adalah|be|✨|m;kecil|small|🐜|s;bawah|down|⬇️|s
+dapat|get|🫳|m;suka|like|😍|m;tahu|know|🧠|m;duduk|sit|🪑|m;akhir|end|🏁|m;cepat|fast|🐇|s;di dalam|in|📥|s
+beri|give|🎁|m;cinta|love|❤️|m;pikir|think|🤔|m;naik|ride|🚲|m;orang|people|🧑‍🤝‍🧑|o;pelan|slow|🐌|s;keluar|out|📤|s
+buat|make|🛠️|m;lihat|look|👀|m;merasa|feel|💗|m;tidur|sleep|😴|m;tubuh|body|🧍|o;lebih|more|⏫|y;nyala|on|💡|s
+kerjakan|do|💪|m;cari|find|🔍|m;main|play|🎮|m;pakai|wear|👕|m;warna|color|🎨|o;beberapa|some|🔢|y;mati|off|📴|s
+punya|have|🤲|m;baca|read|📖|m;kerja|work|💼|m;putar|turn|↩️|m;waktu|time|⏰|o;itu|that|🎯|y;di sana|there|👉|y`)},
+{k:'q',e:'💬',n:['OBROLAN','QUICK CHAT'],c:B(7,`
+Namaku|My name is|🏷️;Umurku 6 tahun|I am 6 years old|🎂;Rumahku di Jalan Durian|I live in|🏠;Nomor HP ibu|Mom's phone number is|📱;Nomor HP ayah|Dad's phone number is|☎️;Aku mau pulang|I want to go home|🏡;Sampai jumpa!|See you later!|👋
+Siapa namamu?|What's your name?|🙋;Apa kabarmu?|How are you?|😃;Jemput aku ya|Pick me up|🚗;Hati-hati|Be careful|⚠️;Terima kasih|Thank you|🙏;Sama-sama|You are welcome|🤗;Selamat datang|Welcome|🎉
+Selamat pagi!|Good morning!|🌅;Selamat siang!|Good afternoon!|☀️;Selamat sore!|Good evening!|🌇;Selamat malam!|Good night!|🌙;Aku gapapa!|I'm ok!|😊;Permisi|Excuse me|🙇;Tunggu sebentar|Wait a moment|⏳
+Assalamualaikum|Assalamualaikum|🤲;Selamat hari raya|Happy Eid|🕌;Selamat makan!|Enjoy your meal|🍛;Aku juga|Me too|🤝;Aku suka|I like|😍;Selamat|Congratulations|🎊;Aku butuh bantuan|I need help|🆘
+Maaf|Sorry|😔;Waalaikumsalam|Waalaikumsalam|🙌;Ayo main!|Let's play!|⚽;Aku sayang kamu|I love you|❤️;Aku sudah selesai|Finished|✅;Aku capek|I am tired|😩;Aku ngantuk|I am sleepy|🥱
+Aku mau ke kamar mandi|I need the toilet|🚽;Aku tidak suka|I don't like|😒;Tidak apa-apa|Never mind|🙂;Boleh nggak?|May I?|🙋;Jangan sentuh|Don't touch|✋;Aku tidak mau|I don't want|🚫;Aku tidak tahu|I don't know|🤷
+Dadah|Bye-bye|👋;awas|watch out|🚧`)},
+{k:'p',e:'➕',n:['KATA SAMBUNG','PARTICLES'],c:B(7,`
+tapi|but|🔀;atau|or|↔️;karena|because|👉;jadi|so|🔜;jika|if|🤔;tanpa|without|🚫
+untuk|for|🎯;dari|from|📤;tentang|about|💭;termasuk|include|📎;jangan|don't|⛔
+ayo;yuk;dong;deh;aja;sih;kok
+kan;lah;nih;tuh;gitu;si|the;yang|which
+|an;|of`)}]};
+const st=ls('aac',{});
+let L=st.L||'id',T=st.T||'l',dbl=!!st.dbl,G=st.G||'f',ed=0,pi=0,kb=0,q='',S=[],sel=null,tm;
+const save=()=>{try{localStorage.aac=JSON.stringify({L,T,dbl,G})}catch{}};
+const lab=c=>L=='id'?c.i||c.e:c.e||c.i;
+const isImg=m=>/^(https?:|data:|img\/|\/)/.test(m);
+const pic=c=>(c.g&&window.icon&&icon(c.g))||(!c.m?'':isImg(c.m)?`<img src="${esc(c.m)}" alt="">`:`<span class="p">${esc(c.m)}</span>`);
+const cell=(c,p,n)=>c?`<button class="c${c.m?'':' t'}" style="--cc:var(--${c.c})" data-p="${p}" data-n="${n}">${pic(c)}<b>${esc(lab(c))}</b></button>`:'<i class="c empty"></i>';
+const get=(p,n)=>(p=='f'?D.F:D.P[p].c)[n];
+
+// ===== Suara (TTS) =====
+let V=[];const lv=()=>{V=window.speechSynthesis?speechSynthesis.getVoices():[]};
+if(window.speechSynthesis){speechSynthesis.onvoiceschanged=lv;lv()}
+const male=v=>!/female/i.test(v.name)&&/\b(male|pria|andika|ardi|rizki|david|mark|daniel|alex|guy|george|james|ryan|aaron|fred)\b/i.test(v.name);
+function say(t){
+ if(!t||!window.speechSynthesis)return;
+ const k=L=='id'?'id':'en',u=new SpeechSynthesisUtterance(t),vs=V.filter(v=>v.lang.toLowerCase().replace('_','-').startsWith(k));
+ const sc=v=>(/natural|neural|online/i.test(v.name)?2:0)+(/google/i.test(v.name)?1:0);
+ vs.sort((a,b)=>sc(b)-sc(a));
+ const v=vs.find(x=>G=='m'?male(x):!male(x))||vs[0];
+ u.lang=k=='id'?'id-ID':'en-US';
+ if(v){u.voice=v;u.lang=v.lang}
+ const ok=v&&(G=='m'?male(v):!male(v));
+ u.pitch=G=='m'?(ok?1.1:.8):(ok?1.35:1.45); u.rate=.9; // nada tinggi + pelan = lebih ceria untuk anak
+ speechSynthesis.cancel();speechSynthesis.speak(u);
+}
+
+// ===== Tampilan =====
+function draw(){
+ document.body.dataset.t=T;$('#board').classList.toggle('e',!!ed);
+ $('#q').placeholder=L=='id'?'🔍 Cari kata atau gambar...':'🔍 Search words or pictures...';
+ $('#fr').innerHTML=D.F.map((c,n)=>cell(c,'f',n)).join('');
+ const pg=$('#pg');
+ if(q){
+  const k=q.toLowerCase(),seen={},h=[];
+  [['f',D.F],...D.P.map((p,i)=>[i,p.c])].forEach(([p,a])=>a.forEach((c,n)=>{
+   if(c&&c.a=='s'&&(c.i+' '+c.e).toLowerCase().includes(k)&&!seen[c.i+c.e]){seen[c.i+c.e]=1;h.push(cell(c,p,n))}}));
+  pg.className='g sr';pg.innerHTML=h.join('')||`<p>${L=='id'?'Tidak ditemukan':'Not found'}</p>`;
+ }else if(kb){
+  pg.className='kb';pg.innerHTML=`<textarea id="kt" placeholder="${L=='id'?'Ketik di sini...':'Type here...'}"></textarea><button id="ks">🔊 ${L=='id'?'Ucapkan':'Speak'}</button>`;
+ }else{pg.className='g';pg.innerHTML=D.P[pi].c.map((c,n)=>cell(c,pi,n)).join('')}
+ bar();side();
+}
+function bar(){$('#sent').innerHTML=S.map(c=>`<span class="chip">${c.m&&c.m.length<9?esc(c.m):''} ${esc(lab(c))}</span>`).join('')}
+function side(){
+ const t=(a,l,v,on)=>`<button class="sbt${on?' on':''}" data-a="${a}"><span>${l}</span><span>${v}</span></button>`;
+ $('#sb').innerHTML=`<h2>Menu</h2><h3>Halaman</h3>`+
+ D.P.map((p,i)=>`<button class="sbt${i==pi&&!kb&&!q?' on':''}" data-pg="${i}"><span>${p.e} ${p.n[L=='id'?0:1]}</span></button>`).join('')+
+ `<h3>Pengaturan</h3>`+
+ t('ed','✏️ Edit Mode',ed?'ON':'OFF',ed)+
+ t('L','🌐 Bahasa',L=='id'?'Indonesia':'English')+
+ t('T','Mode',T=='l'?'☀️ Terang':'🌙 Gelap')+
+ t('d','👆 Sentuhan Ganda',dbl?'ON':'OFF',dbl)+
+ `<h3>Pengaturan TTS</h3><div class="row"><button class="sbt${G=='f'?' on':''}" data-a="f">👩 Perempuan</button><button class="sbt${G=='m'?' on':''}" data-a="m">👨 Laki-laki</button></div>`;
+}
+const op=v=>{$('#sb').classList.toggle('o',v);$('#ov').classList.toggle('o',v)};
+const clr=()=>{q='';$('#q').value=''};
+
+// ===== Aksi =====
+function act(a){
+ if(a!='g'&&a!='c')clr();
+ if(a=='h'){pi=0;kb=0}
+ else if(a=='g')L=L=='id'?'en':'id';
+ else if(a=='c')S=[];
+ else if(a=='k')kb=1;
+ else if(a[0]=='n'){pi=Math.max(0,D.P.findIndex(p=>p.k==a[2]));kb=0}
+ save();draw();
+}
+function edit(c){
+ const i=prompt('Teks Indonesia',c.i);if(i===null)return;
+ const e=prompt('English text',c.e);if(e===null)return;
+ const m=prompt('Emoji atau gambar (contoh: img/air_go.png)',c.m);if(m===null)return;
+ if(m!==c.m)c.g='';Object.assign(c,{i,e,m});
+ try{localStorage.aac_d2=JSON.stringify(D)}catch{}
+ draw();
+}
+$('#board').onclick=e=>{
+ if(e.target.closest('#ks'))return say($('#kt').value);
+ const b=e.target.closest('.c[data-n]');if(!b)return;
+ const c=get(b.dataset.p,b.dataset.n);
+ if(ed)return edit(c);
+ if(c.a!='s')return act(c.a);
+ if(dbl&&sel!==b){ // Sentuhan ganda: ketuk pertama = pilih, ketuk kedua = bunyi
+  sel&&sel.classList.remove('sel');sel=b;b.classList.add('sel');
+  clearTimeout(tm);tm=setTimeout(()=>{b.classList.remove('sel');sel=null},4000);return;
+ }
+ if(sel){sel.classList.remove('sel');sel=null}
+ S.push(c);say(lab(c));bar();
+};
+$('#sb').onclick=e=>{
+ const b=e.target.closest('button');if(!b)return;const a=b.dataset.a;
+ if(b.dataset.pg){pi=+b.dataset.pg;kb=0;clr();op(0)}
+ else if(a=='ed')ed=!ed;
+ else if(a=='L')L=L=='id'?'en':'id';
+ else if(a=='T')T=T=='l'?'d':'l';
+ else if(a=='d')dbl=!dbl;
+ else if(a=='f'||a=='m'){G=a;say(L=='id'?'Halo, ini suaraku':'Hello, this is my voice')}
+ save();draw();
+};
+$('#q').oninput=e=>{q=e.target.value.trim();kb=0;draw()};
+$('#mn').onclick=()=>op(1);$('#ov').onclick=()=>op(0);
+$('#sp').onclick=()=>say(S.map(lab).join(' '));
+$('#bk').onclick=()=>{S.pop();bar()};
+draw();
+</script>
+</body>
+</html>
