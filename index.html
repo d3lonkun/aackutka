@@ -37,6 +37,8 @@ header{background:var(--pn);box-shadow:0 1px 5px #0003}
 .c img,.c svg{flex:1 1 0;min-height:0;width:100%;object-fit:contain;pointer-events:none}
 .c b{font-size:clamp(.7rem,min(1.7vw,2.6vh),1.15rem);overflow-wrap:anywhere}
 .c.t b{font-size:clamp(1rem,min(3vw,5vh),2rem)}
+#ts{position:fixed;left:50%;bottom:18px;transform:translate(-50%,30px);width:max-content;max-width:min(92vw,540px);background:#26324a;color:#fff;padding:12px 18px;border-radius:14px;opacity:0;pointer-events:none;transition:.25s;z-index:9;text-align:center}
+#ts.o{opacity:1;transform:translate(-50%,0)}
 #ov{position:fixed;inset:0;background:#0007;z-index:4;display:none}
 #ov.o{display:block}
 #sb{position:fixed;inset:0 auto 0 0;width:min(330px,88vw);background:var(--pn);z-index:5;padding:16px;overflow:auto;display:flex;flex-direction:column;gap:8px;transform:translateX(-105%);transition:transform .2s;box-shadow:3px 0 14px #0006}
@@ -54,7 +56,7 @@ header{background:var(--pn);box-shadow:0 1px 5px #0003}
 <header><button class="ib" id="mn" aria-label="Menu">☰</button><input id="q" type="search" autocomplete="off"></header>
 <div id="bar"><div id="sent"></div><button class="ib" id="sp" aria-label="Ucapkan">🔊</button><button class="ib" id="bk" aria-label="Hapus terakhir">⌫</button></div>
 <div id="board"><div id="fr" class="g"></div><div id="pg"></div></div>
-<div id="ov"></div><aside id="sb"></aside>
+<div id="ts"></div><div id="ov"></div><aside id="sb"></aside>
 <script src="icons.js"></script>
 <script>
 const $=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -104,19 +106,40 @@ const get=(p,n)=>(p=='f'?D.F:D.P[p].c)[n];
 let V=[];const lv=()=>{V=window.speechSynthesis?speechSynthesis.getVoices():[]};
 if(window.speechSynthesis){speechSynthesis.onvoiceschanged=lv;lv()}
 const male=v=>!/female/i.test(v.name)&&/\b(male|pria|andika|ardi|rizki|david|mark|daniel|alex|guy|george|james|ryan|aaron|fred)\b/i.test(v.name);
+// ===== Suara rekaman (audio/*.mp3). Cadangan: suara bawaan perangkat =====
+let M=null;const AU=new Audio();
+fetch('audio/manifest.json').then(r=>r.ok?r.json():null).then(j=>M=j).catch(()=>{});
 function say(t){
- if(!t||!window.speechSynthesis)return;
+ if(!t)return;
+ AU.pause();
+ const m=M&&M[L],w=m?(m[t]?[t]:t.split(/\s+/).filter(Boolean)):[];
+ if(!w.length||!w.every(x=>m[x]))return speak(t);
+ if(window.speechSynthesis)speechSynthesis.cancel();
+ let i=0;
+ const nx=()=>{if(i>=w.length)return;AU.src=`audio/${L}-${G}/${m[w[i++]]}.mp3`;AU.play().catch(e=>{if(i==1&&e.name!='AbortError')speak(t)})};
+ AU.onended=nx;AU.onerror=()=>{if(i<=1)speak(t)};
+ nx();
+}
+function speak(t){
+ if(!t)return;
+ if(!window.speechSynthesis)return toast(L=='id'?'Browser ini tidak bisa bersuara. Buka lewat Chrome atau Safari (bukan dari dalam aplikasi lain).':'This browser cannot speak. Open it in Chrome or Safari.');
+ lv();
  const k=L=='id'?'id':'en',u=new SpeechSynthesisUtterance(t),vs=V.filter(v=>v.lang.toLowerCase().replace('_','-').startsWith(k));
- const sc=v=>(/natural|neural|online/i.test(v.name)?2:0)+(/google/i.test(v.name)?1:0);
+ const sc=v=>(/natural|neural|online/i.test(v.name)?2:0)+(/google/i.test(v.name)?1:0)+(v.localService||navigator.onLine?0:-9);
  vs.sort((a,b)=>sc(b)-sc(a));
  const v=vs.find(x=>G=='m'?male(x):!male(x))||vs[0];
  u.lang=k=='id'?'id-ID':'en-US';
  if(v){u.voice=v;u.lang=v.lang}
  const ok=v&&(G=='m'?male(v):!male(v));
  u.pitch=G=='m'?(ok?1.1:.8):(ok?1.35:1.45); u.rate=.9; // nada tinggi + pelan = lebih ceria untuk anak
- speechSynthesis.cancel();speechSynthesis.speak(u);
+ let started=0;u.onstart=()=>started=1;
+ const msg=L=='id'?'Suara belum keluar. Cek volume dan mode senyap, lalu pasang suara Indonesia di Pengaturan tablet (Text-to-speech / Spoken Content).':'No sound yet. Check volume and silent mode, then install a voice in the tablet settings (Text-to-speech / Spoken Content).';
+ u.onerror=e=>{if(e.error!='canceled'&&e.error!='interrupted')toast(msg+' ['+e.error+']')};
+ const go=()=>{speechSynthesis.resume();speechSynthesis.speak(u);setTimeout(()=>{if(!started)toast(V.length&&!vs.length?msg+' (suara '+k+' tidak ditemukan)':msg)},2500)};
+ if(speechSynthesis.speaking||speechSynthesis.pending){speechSynthesis.cancel();setTimeout(go,120)}else go();
 }
 
+function toast(t){const e=$('#ts');e.textContent=t;e.classList.add('o');clearTimeout(toast.h);toast.h=setTimeout(()=>e.classList.remove('o'),7000)}
 // ===== Tampilan =====
 function draw(){
  document.body.dataset.t=T;$('#board').classList.toggle('e',!!ed);
