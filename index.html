@@ -39,6 +39,20 @@ header{background:var(--pn);box-shadow:0 1px 5px #0003}
 .c.t b{font-size:clamp(1rem,min(3vw,5vh),2rem)}
 #ts{position:fixed;left:50%;bottom:18px;transform:translate(-50%,30px);width:max-content;max-width:min(92vw,540px);background:#26324a;color:#fff;padding:12px 18px;border-radius:14px;opacity:0;pointer-events:none;transition:.25s;z-index:9;text-align:center}
 #ts.o{opacity:1;transform:translate(-50%,0)}
+#ed,#dg,#cr{position:fixed;inset:0;display:none;z-index:6}
+#ed{background:var(--bg);flex-direction:column;gap:10px;padding:10px;overflow:auto}
+#dg,#cr{z-index:8;background:#000b;align-items:center;justify-content:center;padding:10px}
+#ed.o,#dg.o,#cr.o{display:flex}
+.card{background:var(--pn);border-radius:18px;padding:16px;width:min(94vw,520px);max-height:94vh;overflow:auto;display:flex;flex-direction:column;gap:10px}
+.card label{display:flex;flex-direction:column;gap:4px;font-size:14px}
+.card input:not([type=file]){height:46px;border:2px solid var(--bd);border-radius:12px;padding:0 12px;font:inherit;background:var(--bg);color:var(--fg);user-select:text}
+.eh,.et{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.eh{justify-content:space-between}
+.eg{display:grid;gap:6px;grid-template-columns:repeat(var(--n),1fr)}
+.eg .c{aspect-ratio:1;min-height:64px;cursor:pointer}.eg .c.s{outline:6px solid #ff8c00;z-index:1}
+.eg .c.add{background:transparent;border-style:dashed;font-size:2rem;opacity:.55}
+.sw{width:40px;height:40px;border-radius:50%;border:3px solid var(--bd)}.sw.on{outline:4px solid #2e9e5b}
+.pv{height:110px;display:flex;justify-content:center;align-items:center}.pv img,.pv svg{height:100%;width:auto;max-width:100%}.pv .p{font-size:3.2rem}
+#cv{touch-action:none;width:min(80vw,300px);height:auto;border-radius:12px;align-self:center;cursor:grab}
 #ov{position:fixed;inset:0;background:#0007;z-index:4;display:none}
 #ov.o{display:block}
 #sb{position:fixed;inset:0 auto 0 0;width:min(330px,88vw);background:var(--pn);z-index:5;padding:16px;overflow:auto;display:flex;flex-direction:column;gap:8px;transform:translateX(-105%);transition:transform .2s;box-shadow:3px 0 14px #0006}
@@ -56,7 +70,7 @@ header{background:var(--pn);box-shadow:0 1px 5px #0003}
 <header><button class="ib" id="mn" aria-label="Menu">☰</button><input id="q" type="search" autocomplete="off"></header>
 <div id="bar"><div id="sent"></div><button class="ib" id="sp" aria-label="Ucapkan">🔊</button><button class="ib" id="bk" aria-label="Hapus terakhir">⌫</button></div>
 <div id="board"><div id="fr" class="g"></div><div id="pg"></div></div>
-<div id="ts"></div><div id="ov"></div><aside id="sb"></aside>
+<div id="ts"></div><div id="ed"></div><div id="dg"></div><div id="cr"></div><div id="ov"></div><aside id="sb"></aside>
 <script src="icons.js"></script>
 <script>
 const $=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -106,19 +120,27 @@ const get=(p,n)=>(p=='f'?D.F:D.P[p].c)[n];
 let V=[];const lv=()=>{V=window.speechSynthesis?speechSynthesis.getVoices():[]};
 if(window.speechSynthesis){speechSynthesis.onvoiceschanged=lv;lv()}
 const male=v=>!/female/i.test(v.name)&&/\b(male|pria|andika|ardi|rizki|david|mark|daniel|alex|guy|george|james|ryan|aaron|fred)\b/i.test(v.name);
-// ===== Suara rekaman (audio/*.mp3). Cadangan: suara bawaan perangkat =====
-let M=null;const AU=new Audio();
+// ===== Suara rekaman (audio/*.mp3): dimuat paralel, hening bawaan dibuang, jeda tetap =====
+const GAP=.22,PAD=.015; // jeda efektif antar kata ≈ 0,25 detik
+let M=null,ctx=null,run=0,cur=[];const BUF={},AC=window.AudioContext||window.webkitAudioContext;
 fetch('audio/manifest.json').then(r=>r.ok?r.json():null).then(j=>M=j).catch(()=>{});
+function trim(b){const d=b.getChannelData(0),r=b.sampleRate,p=Math.round(r*PAD);let s=0,e=d.length-1;
+ while(s<e&&Math.abs(d[s])<.01)s++;while(e>s&&Math.abs(d[e])<.01)e--;
+ s=Math.max(0,s-p);e=Math.min(d.length-1,e+p);return[s/r,(e+1-s)/r]}
+const load=u=>BUF[u]||(BUF[u]=fetch(u).then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()})
+ .then(a=>new Promise((ok,no)=>ctx.decodeAudioData(a,ok,no))).then(b=>({b,t:trim(b)})).catch(e=>{delete BUF[u];throw e}));
+function stop(){run++;cur.forEach(n=>{try{n.stop()}catch{}});cur=[]}
 function say(t){
- if(!t)return;
- AU.pause();
+ if(!t)return;stop();
  const m=M&&M[L],w=m?(m[t]?[t]:t.split(/\s+/).filter(Boolean)):[];
- if(!w.length||!w.every(x=>m[x]))return speak(t);
+ if(!AC||!w.length||!w.every(x=>m[x]))return speak(t);
  if(window.speechSynthesis)speechSynthesis.cancel();
- let i=0;
- const nx=()=>{if(i>=w.length)return;AU.src=`audio/${L}-${G}/${m[w[i++]]}.mp3`;AU.play().catch(e=>{if(i==1&&e.name!='AbortError')speak(t)})};
- AU.onended=nx;AU.onerror=()=>{if(i<=1)speak(t)};
- nx();
+ ctx=ctx||new AC();ctx.resume();
+ const id=run;
+ Promise.all(w.map(x=>load(`audio/${L}-${G}/${m[x]}.mp3`))).then(a=>{
+  if(id!=run)return;let at=ctx.currentTime+.03;
+  a.forEach(({b,t:[st,du]})=>{const n=ctx.createBufferSource();n.buffer=b;n.connect(ctx.destination);n.start(at,st,du);cur.push(n);at+=du+GAP});
+ }).catch(()=>{if(id==run)speak(t)});
 }
 function speak(t){
  if(!t)return;
@@ -162,7 +184,7 @@ function side(){
  $('#sb').innerHTML=`<h2>Menu</h2><h3>Halaman</h3>`+
  D.P.map((p,i)=>`<button class="sbt${i==pi&&!kb&&!q?' on':''}" data-pg="${i}"><span>${p.e} ${p.n[L=='id'?0:1]}</span></button>`).join('')+
  `<h3>Pengaturan</h3>`+
- t('ed','✏️ Edit Mode',ed?'ON':'OFF',ed)+
+ t('ed','✏️ Edit Mode','›')+
  t('L','🌐 Bahasa',L=='id'?'Indonesia':'English')+
  t('T','Mode',T=='l'?'☀️ Terang':'🌙 Gelap')+
  t('d','👆 Sentuhan Ganda',dbl?'ON':'OFF',dbl)+
@@ -205,7 +227,7 @@ $('#board').onclick=e=>{
 $('#sb').onclick=e=>{
  const b=e.target.closest('button');if(!b)return;const a=b.dataset.a;
  if(b.dataset.pg){pi=+b.dataset.pg;kb=0;clr();op(0)}
- else if(a=='ed')ed=!ed;
+ else if(a=='ed'){op(0);return openEd()}
  else if(a=='L')L=L=='id'?'en':'id';
  else if(a=='T')T=T=='l'?'d':'l';
  else if(a=='d')dbl=!dbl;
@@ -216,6 +238,92 @@ $('#q').oninput=e=>{q=e.target.value.trim();kb=0;draw()};
 $('#mn').onclick=()=>op(1);$('#ov').onclick=()=>op(0);
 $('#sp').onclick=()=>say(S.map(lab).join(' '));
 $('#bk').onclick=()=>{S.pop();bar()};
+// ===== Edit Mode (halaman tersendiri): tambah halaman, pindah kotak, tambah kotak + gambar =====
+let E=null,DR=null,CR=null;
+const sv=()=>{try{localStorage.aac_d2=JSON.stringify(D);return 1}catch{alert('Penyimpanan browser penuh. Hapus beberapa gambar buatan sendiri.');return 0}};
+const ecols=t=>t=='f'?5:7;
+const earr=t=>{const a=t=='f'?D.F:D.P[t].c,n=ecols(t)*7;while(a.length<n)a.push(null);return a};
+function openEd(){E={t:0,sel:-1,mv:0};$('#ed').classList.add('o');er()}
+function er(){
+ const t=E.t,a=earr(t),sel=E.sel,cp=t!='f'&&String(D.P[t].k)[0]=='x';
+ const tabs=[['f','⬅ Kolom kiri'],...D.P.map((p,i)=>[i,p.e+' '+p.n[0]])].map(([k,l])=>`<button class="sbt${k===t?' on':''}" data-e="tab" data-k="${k}">${esc(l)}</button>`).join('');
+ const bar=E.mv?`<span>Ketuk kotak tujuan untuk menukar posisi.</span><button class="sbt" data-e="cm">Batal</button>`
+  :sel>=0?`<button class="sbt" data-e="chg">✏️ Ubah</button><button class="sbt" data-e="mv">↔️ Pindah</button><button class="sbt" data-e="del">🗑️ Hapus kotak</button>`
+  :`<span>Ketuk kotak untuk memilih, atau ketuk <b>+</b> untuk menambah kotak baru.</span>`;
+ $('#ed').innerHTML=`<div class="eh"><b>✏️ Edit Mode</b><button class="sbt on" data-e="done">✔ Selesai</button></div>
+ <div class="et">${tabs}<button class="sbt" data-e="addp">➕ Tambah Halaman</button>${cp?'<button class="sbt" data-e="delp">🗑️ Hapus halaman ini</button>':''}</div>
+ <div class="et">${bar}</div>
+ <div class="eg" style="--n:${ecols(t)}">${a.map((c,n)=>c?cell(c,t,n).replace('class="c','class="c'+(n==sel?' s':'')):`<button class="c add" data-n="${n}">+</button>`).join('')}</div>`;
+}
+$('#ed').onclick=e=>{
+ const b=e.target.closest('button');if(!b)return;
+ const x=b.dataset.e,t=E.t,a=earr(t);
+ if(!x){const i=+b.dataset.n;
+  if(E.mv){if(i!=E.sel)[a[i],a[E.sel]]=[a[E.sel],a[i]];E.mv=0;E.sel=-1;sv()}
+  else if(a[i])E.sel=i==E.sel?-1:i;
+  else return dlg(i)}
+ else if(x=='tab')E={t:b.dataset.k=='f'?'f':+b.dataset.k,sel:-1,mv:0};
+ else if(x=='addp'){const i=prompt('Nama halaman (Indonesia):');if(!i)return;const en=prompt('Page name (English):',i)||i;
+  D.P.push({k:'x'+Date.now(),e:'📄',n:[i,en],c:[]});E={t:D.P.length-1,sel:-1,mv:0};sv()}
+ else if(x=='delp'){if(!confirm('Hapus halaman ini beserta semua kotaknya?'))return;D.P.splice(t,1);pi=0;E={t:0,sel:-1,mv:0};sv()}
+ else if(x=='chg')return dlg(E.sel);
+ else if(x=='mv')E.mv=1;
+ else if(x=='cm')E.mv=0;
+ else if(x=='del'){a[E.sel]=null;E.sel=-1;sv()}
+ else if(x=='done'){$('#ed').classList.remove('o');sv();pi=Math.min(pi,D.P.length-1);draw();return}
+ er();
+};
+function dlg(i){const c=earr(E.t)[i];DR={idx:i,new:!c,o:c?c.m:'',c:c?{...c}:{i:'',e:'',m:'',c:'w',a:'s',g:''}};dr();$('#dg').classList.add('o')}
+const sync=()=>{if(!$('#di'))return;DR.c.i=$('#di').value.trim();DR.c.e=$('#de').value.trim();if(!isImg(DR.c.m))DR.c.m=$('#dm').value.trim()};
+function dr(){
+ const c=DR.c,img=isImg(c.m);
+ $('#dg').innerHTML=`<div class="card"><b>${DR.new?'Kotak baru':'Ubah kotak'}</b>
+ <label>Teks Indonesia<input id="di" value="${esc(c.i)}"></label>
+ <label>Teks English<input id="de" value="${esc(c.e)}"></label>
+ <label>Emoji (opsional, dipakai kalau tidak ada gambar)<input id="dm" value="${img?'':esc(c.m)}"></label>
+ <div class="et">${'ymslopw'.split('').map(k=>`<button class="sw${c.c==k?' on':''}" data-e="col" data-k="${k}" style="background:var(--${k})"></button>`).join('')}</div>
+ <div class="pv">${pic(c)||'<small>Belum ada gambar</small>'}</div>
+ <button class="sbt" data-e="pick">🖼️ Unggah gambar dari perangkat</button><input type="file" id="df" accept="image/png" hidden>
+ ${img?'<button class="sbt" data-e="rmimg">Hapus gambar</button>':''}
+ <small>Gambar harus <b>PNG</b>, berbentuk <b>persegi (1:1)</b>, maksimal <b>3 MB</b>. Setelah dipilih, Anda bisa menggeser dan memperbesar untuk memotongnya jadi 1:1. Hasil disimpan 256×256 px.</small>
+ <div class="row"><button class="sbt" data-e="dx">Batal</button><button class="sbt on" data-e="ds">Simpan</button></div></div>`;
+}
+$('#dg').onclick=e=>{
+ const b=e.target.closest('button');if(!b)return;const x=b.dataset.e;sync();
+ if(x=='col')DR.c.c=b.dataset.k;
+ else if(x=='pick')return $('#df').click();
+ else if(x=='rmimg'){DR.c.m='';DR.c.g=''}
+ else if(x=='dx')return $('#dg').classList.remove('o');
+ else if(x=='ds'){const c=DR.c;
+  if(!c.i&&!c.e)return alert('Isi teks minimal di satu bahasa.');
+  if(isImg(c.m)||c.m!==DR.o)c.g='';
+  earr(E.t)[DR.idx]={i:c.i,e:c.e,m:c.m,c:c.c,a:c.a||'s',g:c.g||''};
+  sv();$('#dg').classList.remove('o');return er()}
+ dr();
+};
+$('#dg').onchange=e=>{if(e.target.id!='df')return;const f=e.target.files[0];e.target.value='';if(f)crop(f)};
+function crop(f){
+ if(f.type!='image/png')return alert('Gambar harus berformat PNG.');
+ if(f.size>3145728)return alert('Ukuran gambar maksimal 3 MB (gambar Anda '+(f.size/1048576).toFixed(1)+' MB).');
+ const im=new Image();
+ im.onload=()=>{const z=Math.min(300/im.width,300/im.height);CR={im,z,z0:z,x:(300-im.width*z)/2,y:(300-im.height*z)/2};
+  $('#cr').innerHTML=`<div class="card"><b>Potong gambar 1:1</b><small>Geser gambar dan atur zoom. Area persegi inilah yang disimpan.</small><canvas id="cv" width="300" height="300"></canvas><input type="range" id="zm" min="1" max="4" step="0.01" value="1"><div class="row"><button class="sbt" data-e="cx">Batal</button><button class="sbt on" data-e="cok">Pakai gambar</button></div></div>`;
+  $('#cr').classList.add('o');cdraw()};
+ im.onerror=()=>alert('Gambar tidak bisa dibaca.');
+ im.src=URL.createObjectURL(f);
+}
+function cdraw(){const c=$('#cv').getContext('2d');c.fillStyle='#e6e9f0';c.fillRect(0,0,300,300);c.drawImage(CR.im,CR.x,CR.y,CR.im.width*CR.z,CR.im.height*CR.z)}
+$('#cr').onclick=e=>{
+ const b=e.target.closest('button');if(!b)return;
+ if(b.dataset.e=='cok'){const o=document.createElement('canvas');o.width=o.height=256;const k=256/300;
+  o.getContext('2d').drawImage(CR.im,CR.x*k,CR.y*k,CR.im.width*CR.z*k,CR.im.height*CR.z*k);
+  DR.c.m=o.toDataURL('image/png');DR.c.g='';dr()}
+ $('#cr').classList.remove('o');CR=null;
+};
+$('#cr').oninput=e=>{if(e.target.id!='zm')return;const nz=CR.z0*(+e.target.value);CR.x=150-(150-CR.x)*nz/CR.z;CR.y=150-(150-CR.y)*nz/CR.z;CR.z=nz;cdraw()};
+$('#cr').onpointerdown=e=>{if(e.target.id!='cv')return;CR.d=[e.clientX,e.clientY];e.target.setPointerCapture(e.pointerId)};
+$('#cr').onpointermove=e=>{if(!CR||!CR.d)return;const k=300/$('#cv').clientWidth;CR.x+=(e.clientX-CR.d[0])*k;CR.y+=(e.clientY-CR.d[1])*k;CR.d=[e.clientX,e.clientY];cdraw()};
+$('#cr').onpointerup=()=>{if(CR)CR.d=null};
 draw();
 </script>
 </body>
