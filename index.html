@@ -6,8 +6,8 @@
 <title>Papan Komunikasi KUTKA</title>
 <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;800&display=swap" rel="stylesheet">
 <style>
-:root{--bg:#eef2f8;--fg:#1b2333;--bd:#33466b;--pn:#fff;--y:#fff1a0;--m:#b9efc9;--s:#b7ddff;--l:#d9c8ff;--o:#ffd3a0;--p:#ffc4c4;--w:#fff}
-[data-t=d]{--bg:#10141c;--fg:#f1f3f8;--bd:#8ea3c8;--pn:#1c2230;--y:#6b5d12;--m:#1f5b3a;--s:#1d4d7a;--l:#4b3a82;--o:#7a4a14;--p:#7a2f2f;--w:#2b3040}
+:root{--ln:#a9b3c4;--ty:#7a5f00;--tm:#1f6b4a;--ts:#1d5fa8;--tl:#6a45b0;--to:#b4531a;--tp:#b03a48;--tw:#26324a;--bg:#eef2f8;--fg:#1b2333;--bd:#33466b;--pn:#fff;--y:#fff1a0;--m:#b9efc9;--s:#b7ddff;--l:#d9c8ff;--o:#ffd3a0;--p:#ffc4c4;--w:#fff}
+[data-t=d]{--ln:#4a5568;--ty:#ffe27a;--tm:#8fe3b4;--ts:#9fd0ff;--tl:#cdb8ff;--to:#ffb77a;--tp:#ffa9b3;--tw:#e8ecf5;--bg:#10141c;--fg:#f1f3f8;--bd:#8ea3c8;--pn:#1c2230;--y:#6b5d12;--m:#1f5b3a;--s:#1d4d7a;--l:#4b3a82;--o:#7a4a14;--p:#7a2f2f;--w:#2b3040}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
 html,body{height:100%;margin:0}
 body{display:flex;flex-direction:column;background:var(--bg);color:var(--fg);font:800 16px Nunito,ui-rounded,system-ui,sans-serif;user-select:none}
@@ -65,12 +65,26 @@ header{background:var(--pn);box-shadow:0 1px 5px #0003}
 .row{display:flex;gap:8px}.row .sbt{flex:1;justify-content:center}
 @media(max-width:760px),(orientation:portrait){#board{flex-direction:column}#fr,#pg{flex:none}.g{grid-auto-rows:minmax(76px,auto)}}
 @media(max-width:560px){#pg{grid-template-columns:repeat(4,1fr)}}
+/* ===== Tampilan kotak rapat seperti aplikasi referensi ===== */
+#wrap{flex:1;min-height:0;display:flex;justify-content:center}
+#board{flex:none;height:100%;aspect-ratio:12/7;max-width:100%;gap:0;padding:0;overflow:auto}
+.g{gap:0}
+#fr{border-right:3px solid var(--bd)}
+.c{border:0;border-radius:0;box-shadow:inset -1px -1px 0 var(--ln);justify-content:flex-start;align-items:center;gap:1px;padding:2px 2px 3px}
+.c:active{transform:none;filter:brightness(.88)}
+.c.sel{outline:4px solid #ff8c00;outline-offset:-4px;transform:none;z-index:1}
+.c b{display:block;width:100%;min-height:1.2em;line-height:1.2;text-align:center;overflow:hidden;color:var(--tc,var(--fg));font-size:clamp(.6rem,min(1.2vw,2.1vh),.95rem)}
+.c.t{justify-content:center}.c.t b{font-size:clamp(1rem,min(3vw,5vh),2rem)}
+.c img,.c svg{flex:1 1 0;min-height:0;width:100%;max-width:100%}
+.c .p{flex:1;display:flex;align-items:center;font-size:clamp(1.8rem,min(5vw,8vh),4.4rem)}
+.fd::after{border-bottom-right-radius:0;border-width:0 0 16px 16px}
+@media(max-width:760px),(orientation:portrait){#board{aspect-ratio:auto;width:100%}#fr{border-right:0;border-bottom:3px solid var(--bd)}}
 </style>
 </head>
 <body>
 <header><button class="ib" id="mn" aria-label="Menu">☰</button><input id="q" type="search" autocomplete="off"></header>
 <div id="bar"><div id="sent"></div><button class="ib" id="sp" aria-label="Ucapkan">🔊</button><button class="ib" id="bk" aria-label="Hapus terakhir">⌫</button></div>
-<div id="board"><div id="fr" class="g"></div><div id="pg"></div></div>
+<div id="wrap"><div id="board"><div id="fr" class="g"></div><div id="pg"></div></div></div>
 <div id="ts"></div><div id="ed"></div><div id="dg"></div><div id="cr"></div><div id="ov"></div><aside id="sb"></aside>
 <script src="icons.js"></script>
 <script>
@@ -114,7 +128,7 @@ const save=()=>{try{localStorage.aac=JSON.stringify({L,T,dbl,G})}catch{}};
 const lab=c=>L=='id'?c.i||c.e:c.e||c.i;
 const isImg=m=>/^(https?:|data:|img\/|\/)/.test(m);
 const pic=c=>(c.g&&window.icon&&icon(c.g))||(!c.m?'':isImg(c.m)?`<img src="${esc(c.m)}" alt="">`:`<span class="p">${esc(c.m)}</span>`);
-const cell=(c,p,n)=>c?`<button class="c${pic(c)?'':' t'}${c.a&&c.a[1]==':'?' fd':''}" style="--cc:var(--${c.c})" data-p="${p}" data-n="${n}">${pic(c)}<b>${esc(lab(c))}</b></button>`:'<i class="c empty"></i>';
+const cell=(c,p,n)=>c?`<button class="c${pic(c)?'':' t'}${c.a&&c.a[1]==':'?' fd':''}" style="--cc:var(--${c.c});--tc:var(--t${c.c})" data-p="${p}" data-n="${n}"><b>${esc(lab(c))}</b>${pic(c)}</button>`:'<i class="c empty"></i>';
 const get=(p,n)=>(p=='f'?D.F:D.P[p].c)[n];
 
 // ===== Suara (TTS) =====
@@ -177,7 +191,7 @@ function draw(){
  }else if(kb){
   pg.className='kb';pg.innerHTML=`<textarea id="kt" placeholder="${L=='id'?'Ketik di sini...':'Type here...'}"></textarea><button id="ks">🔊 ${L=='id'?'Ucapkan':'Speak'}</button>`;
  }else{pg.className='g';pg.innerHTML=D.P[pi].c.map((c,n)=>cell(c,pi,n)).join('')}
- bar();side();
+ bar();side();fit($('#board'));
 }
 function bar(){$('#sent').innerHTML=S.map(c=>`<span class="chip">${c.m&&c.m.length<9?esc(c.m):''} ${esc(lab(c))}</span>`).join('')}
 function side(){
@@ -239,13 +253,19 @@ $('#q').oninput=e=>{q=e.target.value.trim();kb=0;draw()};
 $('#mn').onclick=()=>op(1);$('#ov').onclick=()=>op(0);
 $('#sp').onclick=()=>say(S.map(lab).join(' '));
 $('#bk').onclick=()=>{S.pop();bar()};
+// Teks dikecilkan otomatis supaya 1 baris (kalau sampai terlalu kecil, baru boleh 2 baris)
+function fit(r){r.querySelectorAll('.c b').forEach(b=>{b.style.whiteSpace='nowrap';b.style.fontSize='';let f=parseFloat(getComputedStyle(b).fontSize);
+ while(b.scrollWidth>b.clientWidth+1&&f>8){f-=.5;b.style.fontSize=f+'px'}
+ if(b.scrollWidth>b.clientWidth+1){b.style.whiteSpace='normal';b.style.fontSize=''}})}
+addEventListener('resize',()=>{clearTimeout(fit.h);fit.h=setTimeout(()=>fit($('#board')),150)});
+if(document.fonts)document.fonts.ready.then(()=>fit($('#board')));
 // ===== Edit Mode (halaman tersendiri): tambah halaman, pindah kotak, tambah kotak + gambar =====
 let E=null,DR=null,CR=null;
 const sv=()=>{try{localStorage.aac_d2=JSON.stringify(D);return 1}catch{alert('Penyimpanan browser penuh. Hapus beberapa gambar buatan sendiri.');return 0}};
 const ecols=t=>t=='f'?5:7;
 const earr=t=>{const a=t=='f'?D.F:D.P[t].c,n=ecols(t)*7;while(a.length<n)a.push(null);return a};
 function openEd(){E={t:0,sel:-1,mv:0};$('#ed').classList.add('o');er()}
-function er(){
+function er(){setTimeout(()=>fit($('#ed')),0);
  const t=E.t,a=earr(t),sel=E.sel,cp=t!='f'&&String(D.P[t].k)[0]=='x';
  const tabs=[['f','⬅ Kolom kiri'],...D.P.map((p,i)=>[i,p.e+' '+p.n[0]])].map(([k,l])=>`<button class="sbt${k===t?' on':''}" data-e="tab" data-k="${k}">${esc(l)}</button>`).join('');
  const bar=E.mv?`<span>Ketuk kotak tujuan untuk menukar posisi.</span><button class="sbt" data-e="cm">Batal</button>`
