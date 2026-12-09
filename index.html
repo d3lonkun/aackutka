@@ -89,6 +89,7 @@ body:not(.sm) #q{display:none}body.sm #sent{display:none}
 .ib.on{background:#2e9e5b;color:#fff;border-color:#2e9e5b}
 #board{flex:1;aspect-ratio:auto;max-width:none}
 @media(max-width:480px){.ib{width:42px;height:42px}}
+#sent{white-space:nowrap;font-size:1.4rem;font-weight:800;color:var(--tm)}
 </style>
 </head>
 <body>
@@ -202,7 +203,7 @@ function draw(){
  }else{pg.className='g';pg.innerHTML=D.P[pi].c.map((c,n)=>cell(c,pi,n)).join('')}
  bar();side();fit($('#board'));
 }
-function bar(){setTimeout(()=>{$('#sent').scrollLeft=1e5},0);$('#sent').dataset.ph=L=='id'?'Ketuk tombol untuk membuat kalimat…':'Tap buttons to build a sentence…';$('#sent').innerHTML=S.map(c=>`<span class="chip">${c.m&&c.m.length<9?esc(c.m):''} ${esc(lab(c))}</span>`).join('')}
+function bar(){setTimeout(()=>{$('#sent').scrollLeft=1e5},0);$('#sent').dataset.ph=L=='id'?'Ketuk tombol untuk membuat kalimat…':'Tap buttons to build a sentence…';$('#sent').innerHTML=esc(S.map(lab).join(' '))}
 function side(){
  const t=(a,l,v,on)=>`<button class="sbt${on?' on':''}" data-a="${a}"><span>${l}</span><span>${v}</span></button>`;
  $('#sb').innerHTML=`<h2>Menu</h2><h3>Halaman</h3>`+
