@@ -79,11 +79,20 @@ header{background:var(--pn);box-shadow:0 1px 5px #0003}
 .c .p{flex:1;display:flex;align-items:center;font-size:clamp(1.8rem,min(5vw,8vh),4.4rem)}
 .fd::after{border-bottom-right-radius:0;border-width:0 0 16px 16px}
 @media(max-width:760px),(orientation:portrait){#board{aspect-ratio:auto;width:100%}#fr{border-right:0;border-bottom:3px solid var(--bd)}}
+/* ===== Satu baris atas + papan penuh selebar layar ===== */
+#fld{flex:1;min-width:0;height:48px}
+#sent{height:100%;max-height:none;min-height:0;border:2px solid var(--bd);padding:0 12px;flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;background:var(--bg)}
+#sent:empty::before{content:attr(data-ph);opacity:.5;font-weight:600;white-space:nowrap}
+.chip{white-space:nowrap;font-size:1.15rem;flex:none}
+#q{width:100%;height:100%}
+body:not(.sm) #q{display:none}body.sm #sent{display:none}
+.ib.on{background:#2e9e5b;color:#fff;border-color:#2e9e5b}
+#board{flex:1;aspect-ratio:auto;max-width:none}
+@media(max-width:480px){.ib{width:42px;height:42px}}
 </style>
 </head>
 <body>
-<header><button class="ib" id="mn" aria-label="Menu">☰</button><input id="q" type="search" autocomplete="off"></header>
-<div id="bar"><div id="sent"></div><button class="ib" id="sp" aria-label="Ucapkan">🔊</button><button class="ib" id="bk" aria-label="Hapus terakhir">⌫</button></div>
+<header><button class="ib" id="mn" aria-label="Menu">☰</button><button class="ib" id="sq" aria-label="Cari">🔍</button><div id="fld"><div id="sent"></div><input id="q" type="search" autocomplete="off"></div><button class="ib" id="sp" aria-label="Ucapkan">🔊</button><button class="ib" id="bk" aria-label="Hapus">⌫</button></header>
 <div id="wrap"><div id="board"><div id="fr" class="g"></div><div id="pg"></div></div></div>
 <div id="ts"></div><div id="ed"></div><div id="dg"></div><div id="cr"></div><div id="ov"></div><aside id="sb"></aside>
 <script src="icons.js"></script>
@@ -123,7 +132,7 @@ ayo;yuk;dong;deh;aja;sih;kok
 kan;lah;nih;tuh;gitu;si|the;yang|which
 |an;|of`)}]};
 const st=ls('aac',{});
-let L=st.L||'id',T=st.T||'l',dbl=!!st.dbl,G=st.G||'f',ed=0,pi=0,kb=0,q='',S=[],sel=null,tm;
+let L=st.L||'id',T=st.T||'l',dbl=!!st.dbl,G=st.G||'f',ed=0,pi=0,kb=0,q='',S=[],sel=null,tm,sm=0;
 const save=()=>{try{localStorage.aac=JSON.stringify({L,T,dbl,G})}catch{}};
 const lab=c=>L=='id'?c.i||c.e:c.e||c.i;
 const isImg=m=>/^(https?:|data:|img\/|\/)/.test(m);
@@ -193,7 +202,7 @@ function draw(){
  }else{pg.className='g';pg.innerHTML=D.P[pi].c.map((c,n)=>cell(c,pi,n)).join('')}
  bar();side();fit($('#board'));
 }
-function bar(){$('#sent').innerHTML=S.map(c=>`<span class="chip">${c.m&&c.m.length<9?esc(c.m):''} ${esc(lab(c))}</span>`).join('')}
+function bar(){setTimeout(()=>{$('#sent').scrollLeft=1e5},0);$('#sent').dataset.ph=L=='id'?'Ketuk tombol untuk membuat kalimat…':'Tap buttons to build a sentence…';$('#sent').innerHTML=S.map(c=>`<span class="chip">${c.m&&c.m.length<9?esc(c.m):''} ${esc(lab(c))}</span>`).join('')}
 function side(){
  const t=(a,l,v,on)=>`<button class="sbt${on?' on':''}" data-a="${a}"><span>${l}</span><span>${v}</span></button>`;
  $('#sb').innerHTML=`<h2>Menu</h2><h3>Halaman</h3>`+
@@ -206,7 +215,7 @@ function side(){
  `<h3>Pengaturan TTS</h3><div class="row"><button class="sbt${G=='f'?' on':''}" data-a="f">👩 Perempuan</button><button class="sbt${G=='m'?' on':''}" data-a="m">👨 Laki-laki</button></div>`;
 }
 const op=v=>{$('#sb').classList.toggle('o',v);$('#ov').classList.toggle('o',v)};
-const clr=()=>{q='';$('#q').value=''};
+const clr=()=>{q='';$('#q').value='';sm=0;document.body.classList.remove('sm');$('#sq').classList.remove('on')};
 
 // ===== Aksi =====
 function act(a){
@@ -237,7 +246,7 @@ $('#board').onclick=e=>{
   clearTimeout(tm);tm=setTimeout(()=>{b.classList.remove('sel');sel=null},4000);return;
  }
  if(sel){sel.classList.remove('sel');sel=null}
- S.push(c);say(lab(c));bar();if(c.a[0]=='o')act('n'+c.a.slice(1));
+ S.push(c);say(lab(c));bar();if(c.a[0]=='o')act('n'+c.a.slice(1));else if(q){clr();draw()}
 };
 $('#sb').onclick=e=>{
  const b=e.target.closest('button');if(!b)return;const a=b.dataset.a;
@@ -252,7 +261,8 @@ $('#sb').onclick=e=>{
 $('#q').oninput=e=>{q=e.target.value.trim();kb=0;draw()};
 $('#mn').onclick=()=>op(1);$('#ov').onclick=()=>op(0);
 $('#sp').onclick=()=>say(S.map(lab).join(' '));
-$('#bk').onclick=()=>{S.pop();bar()};
+$('#bk').onclick=()=>{if(sm){q='';$('#q').value='';draw();$('#q').focus()}else{S.pop();bar()}};
+$('#sq').onclick=()=>{if(sm)clr();else{sm=1;document.body.classList.add('sm');$('#sq').classList.add('on');$('#q').focus()}kb=0;draw()};
 // Teks dikecilkan otomatis supaya 1 baris (kalau sampai terlalu kecil, baru boleh 2 baris)
 function fit(r){r.querySelectorAll('.c b').forEach(b=>{b.style.whiteSpace='nowrap';b.style.fontSize='';let f=parseFloat(getComputedStyle(b).fontSize);
  while(b.scrollWidth>b.clientWidth+1&&f>8){f-=.5;b.style.fontSize=f+'px'}
