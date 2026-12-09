@@ -114,7 +114,7 @@ const save=()=>{try{localStorage.aac=JSON.stringify({L,T,dbl,G})}catch{}};
 const lab=c=>L=='id'?c.i||c.e:c.e||c.i;
 const isImg=m=>/^(https?:|data:|img\/|\/)/.test(m);
 const pic=c=>(c.g&&window.icon&&icon(c.g))||(!c.m?'':isImg(c.m)?`<img src="${esc(c.m)}" alt="">`:`<span class="p">${esc(c.m)}</span>`);
-const cell=(c,p,n)=>c?`<button class="c${c.m?'':' t'}${c.a&&c.a[1]==':'?' fd':''}" style="--cc:var(--${c.c})" data-p="${p}" data-n="${n}">${pic(c)}<b>${esc(lab(c))}</b></button>`:'<i class="c empty"></i>';
+const cell=(c,p,n)=>c?`<button class="c${pic(c)?'':' t'}${c.a&&c.a[1]==':'?' fd':''}" style="--cc:var(--${c.c})" data-p="${p}" data-n="${n}">${pic(c)}<b>${esc(lab(c))}</b></button>`:'<i class="c empty"></i>';
 const get=(p,n)=>(p=='f'?D.F:D.P[p].c)[n];
 
 // ===== Suara (TTS) =====
