@@ -90,10 +90,14 @@ body:not(.sm) #q{display:none}body.sm #sent{display:none}
 #board{flex:1;aspect-ratio:auto;max-width:none}
 @media(max-width:480px){.ib{width:42px;height:42px}}
 #sent{white-space:nowrap;font-size:1.4rem;font-weight:800;color:var(--tm)}
+#wrap{position:relative}
+#bkp{display:none}body.full #bkp{display:inline-block}
+body.full #fr{display:none}
+.row.wrap{flex-wrap:wrap}.row.wrap .sbt{flex:1 1 40%}
 </style>
 </head>
 <body>
-<header><button class="ib" id="mn" aria-label="Menu">☰</button><button class="ib" id="sq" aria-label="Cari">🔍</button><div id="fld"><div id="sent"></div><input id="q" type="search" autocomplete="off"></div><button class="ib" id="sp" aria-label="Ucapkan">🔊</button><button class="ib" id="bk" aria-label="Hapus">⌫</button></header>
+<header><button class="ib" id="mn" aria-label="Menu">☰</button><button class="ib" id="bkp" aria-label="Kembali ke Utama">🏠</button><button class="ib" id="sq" aria-label="Cari">🔍</button><div id="fld"><div id="sent"></div><input id="q" type="search" autocomplete="off"></div><button class="ib" id="sp" aria-label="Ucapkan">🔊</button><button class="ib" id="bk" aria-label="Hapus">⌫</button></header>
 <div id="wrap"><div id="board"><div id="fr" class="g"></div><div id="pg"></div></div></div>
 <div id="ts"></div><div id="ed"></div><div id="dg"></div><div id="cr"></div><div id="ov"></div><aside id="sb"></aside>
 <script src="icons.js"></script>
@@ -132,8 +136,10 @@ untuk|for|🎯;dari|from|📤;tentang|about|💭;termasuk|include|📎;jangan|do
 ayo;yuk;dong;deh;aja;sih;kok
 kan;lah;nih;tuh;gitu;si|the;yang|which
 |an;|of`)}]};
+const VO={f:[['f1','Sari']],m:[]}; // tambah suara baru di sini setelah foldernya (audio/id-xx dan audio/en-xx) ada
 const st=ls('aac',{});
-let L=st.L||'id',T=st.T||'l',dbl=!!st.dbl,G=st.G||'f',ed=0,pi=0,kb=0,q='',S=[],sel=null,tm,sm=0;
+let L=st.L||'id',T=st.T||'l',dbl=!!st.dbl,G=/^[fm]\d$/.test(st.G)?st.G:(st.G=='m'?'m1':'f1'),ed=0,pi=0,kb=0,q='',S=[],sel=null,tm,sm=0,full=0;
+if(!VO.f.concat(VO.m).some(v=>v[0]==G))G=(VO.f[0]||VO.m[0]||[G])[0];
 const save=()=>{try{localStorage.aac=JSON.stringify({L,T,dbl,G})}catch{}};
 const lab=c=>L=='id'?c.i||c.e:c.e||c.i;
 const isImg=m=>/^(https?:|data:|img\/|\/)/.test(m);
@@ -146,12 +152,12 @@ let V=[];const lv=()=>{V=window.speechSynthesis?speechSynthesis.getVoices():[]};
 if(window.speechSynthesis){speechSynthesis.onvoiceschanged=lv;lv()}
 const male=v=>!/female/i.test(v.name)&&/\b(male|pria|andika|ardi|rizki|david|mark|daniel|alex|guy|george|james|ryan|aaron|fred)\b/i.test(v.name);
 // ===== Suara rekaman (audio/*.mp3): dimuat paralel, hening bawaan dibuang, jeda tetap =====
-const GAP=.22,PAD=.015; // jeda efektif antar kata ≈ 0,25 detik
+const GAP=.15; // jeda efektif antar kata ≈ 0,25 detik
 let M=null,ctx=null,run=0,cur=[];const BUF={},AC=window.AudioContext||window.webkitAudioContext;
 fetch('audio/manifest.json').then(r=>r.ok?r.json():null).then(j=>M=j).catch(()=>{});
-function trim(b){const d=b.getChannelData(0),r=b.sampleRate,p=Math.round(r*PAD);let s=0,e=d.length-1;
- while(s<e&&Math.abs(d[s])<.01)s++;while(e>s&&Math.abs(d[e])<.01)e--;
- s=Math.max(0,s-p);e=Math.min(d.length-1,e+p);return[s/r,(e+1-s)/r]}
+function trim(b){const d=b.getChannelData(0),r=b.sampleRate;let s=0,e=d.length-1;
+ while(s<e&&Math.abs(d[s])<.004)s++;while(e>s&&Math.abs(d[e])<.004)e--;
+ s=Math.max(0,s-Math.round(r*.03));e=Math.min(d.length-1,e+Math.round(r*.07));return[s/r,(e+1-s)/r]}
 const load=u=>BUF[u]||(BUF[u]=fetch(u).then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()})
  .then(a=>new Promise((ok,no)=>ctx.decodeAudioData(a,ok,no))).then(b=>({b,t:trim(b)})).catch(e=>{delete BUF[u];throw e}));
 function stop(){run++;cur.forEach(n=>{try{n.stop()}catch{}});cur=[]}
@@ -164,21 +170,23 @@ function say(t){
  const id=run;
  Promise.all(w.map(x=>load(`audio/${L}-${G}/${m[x]}.mp3`))).then(a=>{
   if(id!=run)return;let at=ctx.currentTime+.03;
-  a.forEach(({b,t:[st,du]})=>{const n=ctx.createBufferSource();n.buffer=b;n.connect(ctx.destination);n.start(at,st,du);cur.push(n);at+=du+GAP});
+  a.forEach(({b,t:[st,du]})=>{const n=ctx.createBufferSource(),g=ctx.createGain();n.buffer=b;n.connect(g);g.connect(ctx.destination);
+   g.gain.setValueAtTime(0,at);g.gain.linearRampToValueAtTime(1,at+.012);g.gain.setValueAtTime(1,at+Math.max(.013,du-.06));g.gain.linearRampToValueAtTime(0,at+du);
+   n.start(at,st,du);cur.push(n);at+=du+GAP});
  }).catch(()=>{if(id==run)speak(t)});
 }
 function speak(t){
- if(!t)return;
+ if(!t)return;const gm=G[0]=='m';
  if(!window.speechSynthesis)return toast(L=='id'?'Browser ini tidak bisa bersuara. Buka lewat Chrome atau Safari (bukan dari dalam aplikasi lain).':'This browser cannot speak. Open it in Chrome or Safari.');
  lv();
  const k=L=='id'?'id':'en',u=new SpeechSynthesisUtterance(t),vs=V.filter(v=>v.lang.toLowerCase().replace('_','-').startsWith(k));
  const sc=v=>(/natural|neural|online/i.test(v.name)?2:0)+(/google/i.test(v.name)?1:0)+(v.localService||navigator.onLine?0:-9);
  vs.sort((a,b)=>sc(b)-sc(a));
- const v=vs.find(x=>G=='m'?male(x):!male(x))||vs[0];
+ const v=vs.find(x=>gm?male(x):!male(x))||vs[0];
  u.lang=k=='id'?'id-ID':'en-US';
  if(v){u.voice=v;u.lang=v.lang}
- const ok=v&&(G=='m'?male(v):!male(v));
- u.pitch=G=='m'?(ok?1.1:.8):(ok?1.35:1.45); u.rate=.9; // nada tinggi + pelan = lebih ceria untuk anak
+ const ok=v&&(gm?male(v):!male(v));
+ u.pitch=gm?(ok?1.1:.8):(ok?1.35:1.45); u.rate=.9; // nada tinggi + pelan = lebih ceria untuk anak
  let started=0;u.onstart=()=>started=1;
  const msg=L=='id'?'Suara belum keluar. Cek volume dan mode senyap, lalu pasang suara Indonesia di Pengaturan tablet (Text-to-speech / Spoken Content).':'No sound yet. Check volume and silent mode, then install a voice in the tablet settings (Text-to-speech / Spoken Content).';
  u.onerror=e=>{if(e.error!='canceled'&&e.error!='interrupted')toast(msg+' ['+e.error+']')};
@@ -188,7 +196,7 @@ function speak(t){
 
 function toast(t){const e=$('#ts');e.textContent=t;e.classList.add('o');clearTimeout(toast.h);toast.h=setTimeout(()=>e.classList.remove('o'),7000)}
 // ===== Tampilan =====
-function draw(){
+function draw(){document.body.classList.toggle('full',!!full);
  document.body.dataset.t=T;$('#board').classList.toggle('e',!!ed);
  $('#q').placeholder=L=='id'?'🔍 Cari kata atau gambar...':'🔍 Search words or pictures...';
  $('#fr').innerHTML=D.F.map((c,n)=>cell(c,'f',n)).join('');
@@ -213,7 +221,7 @@ function side(){
  t('L','🌐 Bahasa',L=='id'?'Indonesia':'English')+
  t('T','Mode',T=='l'?'☀️ Terang':'🌙 Gelap')+
  t('d','👆 Sentuhan Ganda',dbl?'ON':'OFF',dbl)+
- `<h3>Pengaturan TTS</h3><div class="row"><button class="sbt${G=='f'?' on':''}" data-a="f">👩 Perempuan</button><button class="sbt${G=='m'?' on':''}" data-a="m">👨 Laki-laki</button></div>`;
+ `<h3>Pengaturan TTS</h3>`+[['f','👩 Perempuan'],['m','👨 Laki-laki']].filter(([g])=>VO[g].length).map(([g,l])=>`<h3>${l}</h3><div class="row wrap">${VO[g].map(([id,n])=>`<button class="sbt${G==id?' on':''}" data-v="${id}">${n}</button>`).join('')}</div>`).join('');
 }
 const op=v=>{$('#sb').classList.toggle('o',v);$('#ov').classList.toggle('o',v)};
 const clr=()=>{q='';$('#q').value='';sm=0;document.body.classList.remove('sm');$('#sq').classList.remove('on')};
@@ -221,11 +229,11 @@ const clr=()=>{q='';$('#q').value='';sm=0;document.body.classList.remove('sm');$
 // ===== Aksi =====
 function act(a){
  if(a!='g'&&a!='c')clr();
- if(a=='h'){pi=0;kb=0}
+ if(a=='h'){pi=0;kb=0;full=0}
  else if(a=='g')L=L=='id'?'en':'id';
  else if(a=='c')S=[];
  else if(a=='k')kb=1;
- else if(a[0]=='n'){pi=Math.max(0,D.P.findIndex(p=>p.k==a.slice(2)));kb=0}
+ else if(a[0]=='n'){pi=Math.max(0,D.P.findIndex(p=>p.k==a.slice(2)));kb=0;full=0}
  save();draw();
 }
 function edit(c){
@@ -247,20 +255,21 @@ $('#board').onclick=e=>{
   clearTimeout(tm);tm=setTimeout(()=>{b.classList.remove('sel');sel=null},4000);return;
  }
  if(sel){sel.classList.remove('sel');sel=null}
- S.push(c);say(lab(c));bar();if(c.a[0]=='o')act('n'+c.a.slice(1));else if(q){clr();draw()}
+ S.push(c);say(lab(c));bar();
+ if(c.a[0]=='o')act('n'+c.a.slice(1));else if(q){clr();draw()}
 };
 $('#sb').onclick=e=>{
  const b=e.target.closest('button');if(!b)return;const a=b.dataset.a;
- if(b.dataset.pg){pi=+b.dataset.pg;kb=0;clr();op(0)}
+ if(b.dataset.pg){pi=+b.dataset.pg;kb=0;full=pi?1:0;clr();op(0)}
  else if(a=='ed'){op(0);return openEd()}
  else if(a=='L')L=L=='id'?'en':'id';
  else if(a=='T')T=T=='l'?'d':'l';
  else if(a=='d')dbl=!dbl;
- else if(a=='f'||a=='m'){G=a;say(L=='id'?'Halo, ini suaraku':'Hello, this is my voice')}
+ else if(b.dataset.v){G=b.dataset.v;say(L=='id'?'halo':'hello')}
  save();draw();
 };
 $('#q').oninput=e=>{q=e.target.value.trim();kb=0;draw()};
-$('#mn').onclick=()=>op(1);$('#ov').onclick=()=>op(0);
+$('#mn').onclick=()=>op(1);$('#bkp').onclick=()=>{full=0;pi=0;kb=0;clr();draw()};$('#ov').onclick=()=>op(0);
 $('#sp').onclick=()=>say(S.map(lab).join(' '));
 $('#bk').onclick=()=>{if(sm){q='';$('#q').value='';draw();$('#q').focus()}else{S.pop();bar()}};
 $('#sq').onclick=()=>{if(sm)clr();else{sm=1;document.body.classList.add('sm');$('#sq').classList.add('on');$('#q').focus()}kb=0;draw()};
@@ -313,7 +322,7 @@ function dr(){
  <label>Teks Indonesia<input id="di" value="${esc(c.i)}"></label>
  <label>Teks English<input id="de" value="${esc(c.e)}"></label>
  <label>Emoji (opsional, dipakai kalau tidak ada gambar)<input id="dm" value="${img?'':esc(c.m)}"></label>
- ${sp?'':`<label>Saat ditekan<select id="da">${[['s','Ucapkan kata saja'],['n','Buka halaman saja'],['o','Ucapkan lalu buka halaman']].map(([v,l])=>`<option value="${v}"${v==ty?' selected':''}>${l}</option>`).join('')}</select></label><label>Halaman tujuan<select id="dp">${D.P.map(p=>`<option value="${p.k}"${p.k==tg?' selected':''}>${esc(p.n[0])}</option>`).join('')}</select></label>`}
+ ${sp?'':`<label>Saat ditekan<select id="da">${[['s','Ucapkan kata saja'],['n','Buka di sisi kanan saja'],['o','Ucapkan lalu buka di sisi kanan']].map(([v,l])=>`<option value="${v}"${v==ty?' selected':''}>${l}</option>`).join('')}</select></label><label>Halaman tujuan<select id="dp">${D.P.map(p=>`<option value="${p.k}"${p.k==tg?' selected':''}>${esc(p.n[0])}</option>`).join('')}</select></label>`}
  <div class="et">${'ymslopw'.split('').map(k=>`<button class="sw${c.c==k?' on':''}" data-e="col" data-k="${k}" style="background:var(--${k})"></button>`).join('')}</div>
  <div class="pv">${pic(c)||'<small>Belum ada gambar</small>'}</div>
  <button class="sbt" data-e="pick">🖼️ Unggah gambar dari perangkat</button><input type="file" id="df" accept="image/png" hidden>
